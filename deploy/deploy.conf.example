@@ -1,0 +1,2 @@
+HEALTH_URL='https://site-content.example.com/'
+PHP_FPM_SERVICE=php8.5-fpm

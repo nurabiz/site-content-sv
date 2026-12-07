@@ -55,6 +55,7 @@ Document:
             slug: { type: 'String!' }
             created_at: { type: 'DateTime!' }
             updated_at: { type: 'DateTime!' }
+            locales: { type: '[LocaleCode!]!', description: 'Locales that have non-empty content.' }
 
 DocumentType:
     type: enum

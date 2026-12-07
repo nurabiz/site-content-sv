@@ -44,6 +44,29 @@ final readonly class DocumentsRepository
         ));
     }
 
+    /**
+     * Locales with non-empty content, keyed by document ID.
+     *
+     * @return array<int, list<string>>
+     */
+    public function filledLocalesByDocument(): array
+    {
+        $rows = $this->connection->fetchAllAssociative(\sprintf(
+            "SELECT %s, %s FROM %s WHERE %s <> ''",
+            self::FIELD_DOC_ID,
+            self::FIELD_LOCALE,
+            self::CONTENT_TABLE_NAME,
+            self::FIELD_DOC_CONTENT,
+        ));
+
+        $locales = [];
+        foreach ($rows as $row) {
+            $locales[(int) $row[self::FIELD_DOC_ID]][] = $row[self::FIELD_LOCALE];
+        }
+
+        return $locales;
+    }
+
     public function find(int $id): ?Document
     {
         $row = $this->connection->fetchAssociative(

@@ -25,7 +25,15 @@ final readonly class DocumentQueries
     /** @return list<DocumentView> */
     public function documents(): array
     {
-        return array_map(function (array $document): DocumentView {
+        $order = array_flip($this->locales->list());
+        $filledLocales = $this->contents->filledLocalesByDocument();
+
+        return array_map(function (array $document) use ($order, $filledLocales): DocumentView {
+            $locales = array_values(array_filter(
+                $filledLocales[$document['id']] ?? [],
+                static fn (string $locale): bool => isset($order[$locale]),
+            ));
+            usort($locales, static fn (string $a, string $b): int => $order[$a] <=> $order[$b]);
             $type = $this->types->findName($document['type_id']);
 
             return new DocumentView(
@@ -35,6 +43,7 @@ final readonly class DocumentQueries
                 $document['slug'],
                 new \DateTimeImmutable($document['created_at'], new \DateTimeZone('UTC')),
                 new \DateTimeImmutable($document['updated_at'], new \DateTimeZone('UTC')),
+                $locales,
             );
         }, $this->documents->list());
     }

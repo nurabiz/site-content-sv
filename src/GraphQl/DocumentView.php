@@ -13,6 +13,8 @@ final readonly class DocumentView
         public string             $slug,
         public \DateTimeImmutable $created_at,
         public \DateTimeImmutable $updated_at,
+        /** @var list<string> */
+        public array              $locales = [],
     ) {
     }
 }

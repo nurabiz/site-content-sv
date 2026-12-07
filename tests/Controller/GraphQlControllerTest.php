@@ -48,6 +48,7 @@ final class GraphQlControllerTest extends WebTestCase
             );
         }
         self::assertSame(['kind' => 'ENUM', 'name' => 'DocumentType', 'ofType' => null], $fields['type']);
+        self::assertSame(['kind' => 'NON_NULL', 'name' => null, 'ofType' => ['name' => null, 'kind' => 'LIST']], $fields['locales']);
 
         $contentFields = array_column($schema['content']['fields'], 'type', 'name');
         self::assertSame(

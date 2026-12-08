@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace NuraBiz\SiteContent\Tests\Controller;
 
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use NuraBiz\SiteContent\Tests\WebTestCase;
 
 final class GraphQlControllerTest extends WebTestCase
 {

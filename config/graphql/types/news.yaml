@@ -11,6 +11,9 @@ News:
             finish_at: { type: DateTime }
             image: { type: String }
             locales: { type: '[NewsContent!]!' }
+            locale: { type: LocaleCode, description: 'Set when newsSearch is called with locale.' }
+            header: { type: String, description: 'Header in the requested locale; set when newsSearch is called with locale.' }
+            text: { type: String, description: 'Text in the requested locale; set when newsSearch is called with locale.' }
 
 NewsContent:
     type: object

@@ -43,7 +43,19 @@ Query:
                     offset: { type: 'Int!', defaultValue: 0 }
                     valid: { type: Boolean, defaultValue: null }
                     client_type: { type: Int, defaultValue: null }
-                resolve: '@=service("NuraBiz\\SiteContent\\GraphQl\\NewsQueries").list(args["limit"], args["offset"], args["valid"], args["client_type"])'
+                resolve: '@=service("NuraBiz\\SiteContent\\GraphQl\\NewsQueries").list(args.getArrayCopy())'
+            newsSearch:
+                type: '[News!]!'
+                args:
+                    limit: { type: 'Int!', defaultValue: 20 }
+                    offset: { type: 'Int!', defaultValue: 0 }
+                    valid: { type: Boolean, defaultValue: null }
+                    client_type: { type: Int, defaultValue: null }
+                    created_from: { type: String, defaultValue: null, description: 'Inclusive lower bound for created_at, Y-m-d.' }
+                    created_to: { type: String, defaultValue: null, description: 'Inclusive upper bound for created_at, Y-m-d.' }
+                    header: { type: String, defaultValue: null, description: 'Case-insensitive substring of the header (in the given locale, or in any locale).' }
+                    locale: { type: LocaleCode, defaultValue: null, description: 'Only news with a non-empty header or text in this locale; fills the flat locale, header and text fields.' }
+                resolve: '@=service("NuraBiz\\SiteContent\\GraphQl\\NewsQueries").list(args.getArrayCopy())'
 
 Document:
     type: object

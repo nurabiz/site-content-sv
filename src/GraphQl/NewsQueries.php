@@ -8,24 +8,44 @@ use GraphQL\Error\UserError;
 use NuraBiz\SiteContent\Dto\NewsListQuery;
 use NuraBiz\SiteContent\Repository\NewsRepository;
 use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 #[Autoconfigure(public: true)]
 final readonly class NewsQueries
 {
-    public function __construct(private NewsRepository $news)
-    {
+    public function __construct(
+        private NewsRepository $news,
+        private ValidatorInterface $validator,
+    ) {
     }
 
-    public function list(int $limit, int $offset, ?bool $valid, ?int $clientType): array
+    /**
+     * @param array<string, mixed> $args
+     */
+    public function list(array $args): array
     {
-        if ($limit < 0 || $limit > NewsListQuery::MAX_LIMIT || $offset < 0) {
-            throw new UserError(sprintf(
-                'Limit must be between 0 and %d and offset must be non-negative.',
-                NewsListQuery::MAX_LIMIT,
-            ));
+        $query = new NewsListQuery(
+            limit: $args['limit'],
+            offset: $args['offset'],
+            valid: $args['valid'] ?? null,
+            client_type: $args['client_type'] ?? null,
+            created_from: $args['created_from'] ?? null,
+            created_to: $args['created_to'] ?? null,
+            header: $args['header'] ?? null,
+            locale: $args['locale'] ?? null,
+        );
+
+        $violations = $this->validator->validate($query);
+        if (\count($violations) > 0) {
+            $messages = [];
+            foreach ($violations as $violation) {
+                $messages[] = $violation->getPropertyPath().': '.$violation->getMessage();
+            }
+
+            throw new UserError(implode(' ', $messages));
         }
 
-        return array_map(self::formatDates(...), $this->news->list($limit, $offset, $valid, $clientType));
+        return array_map(self::formatDates(...), $this->news->list($query));
     }
 
     public function find(int $id, ?string $locale = null): ?array

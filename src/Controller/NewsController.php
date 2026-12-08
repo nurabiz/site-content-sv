@@ -26,12 +26,16 @@ final class NewsController extends AbstractController
         #[MapQueryString(validationFailedStatusCode: Response::HTTP_UNPROCESSABLE_ENTITY)]
         NewsListQuery $query = new NewsListQuery(),
     ): JsonResponse {
-        return $this->json(['data' => $this->news->list(
-            $query->limit,
-            $query->offset,
-            $query->valid,
-            $query->client_type,
-        )]);
+        $news = $this->news->list($query);
+        if (null !== $query->locale) {
+            $news = \array_map(static function (array $row): array {
+                unset($row['locales']);
+
+                return $row;
+            }, $news);
+        }
+
+        return $this->json(['data' => $news]);
     }
 
     #[Route('', name: 'create', methods: ['POST'])]

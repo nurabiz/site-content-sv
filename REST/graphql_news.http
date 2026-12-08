@@ -11,7 +11,7 @@ Accept: application/json
   "variables": { "id": {{newsId}} }
 }
 
-### Получить новость на указанном языке
+### Получить новость c указанной локалью
 POST {{baseUrl}}/graphql
 Content-Type: application/json
 Accept: application/json
@@ -29,4 +29,24 @@ Accept: application/json
 {
   "query": "query NewsList($limit: Int!, $offset: Int!, $valid: Boolean, $clientType: Int) { newsList(limit: $limit, offset: $offset, valid: $valid, client_type: $clientType) { id valid client_type start_at finish_at image } }",
   "variables": { "limit": 20, "offset": 0, "valid": null, "clientType": null }
+}
+
+### Поиск новостей: client_type, диапазон created_at (Y-m-d, включительно) и подстрока заголовка
+POST {{baseUrl}}/graphql
+Content-Type: application/json
+Accept: application/json
+
+{
+  "query": "query NewsSearch($clientType: Int, $from: String, $to: String, $header: String) { newsSearch(client_type: $clientType, created_from: $from, created_to: $to, header: $header) { id client_type created_at locales { locale header } } }",
+  "variables": { "clientType": 0, "from": "2021-11-01", "to": "2026-11-30", "header": "зол" }
+}
+
+### Поиск новостей в одной локали: header/text отдаются плоско, без locales
+POST {{baseUrl}}/graphql
+Content-Type: application/json
+Accept: application/json
+
+{
+  "query": "query NewsSearchLocalized($locale: LocaleCode, $header: String) { newsSearch(locale: $locale, header: $header) { id client_type created_at locale header } }",
+  "variables": { "locale": "uk", "header": "статуетка" }
 }

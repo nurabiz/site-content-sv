@@ -9,6 +9,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Types\Types;
 use NuraBiz\SiteContent\Dto\NewsDto;
+use NuraBiz\SiteContent\Dto\NewsListQuery;
 
 final readonly class NewsRepository
 {
@@ -67,23 +68,46 @@ final readonly class NewsRepository
         return $this->connection->transactional(fn (): ?array => $this->load($id, $locale));
     }
 
-    public function list(int $limit, int $offset, ?bool $valid, ?int $clientType): array
+    public function list(NewsListQuery $filter): array
     {
-        return $this->connection->transactional(function () use ($limit, $offset, $valid, $clientType): array {
+        return $this->connection->transactional(function () use ($filter): array {
             $query = $this->connection->createQueryBuilder()
-                ->select('id', 'valid', 'userid', 'client_type', 'created_at', 'start_at', 'finish_at', 'image')
-                ->from('news')
-                ->orderBy('start_at', 'DESC')
-                ->addOrderBy('id', 'DESC')
-                ->setMaxResults($limit)
-                ->setFirstResult($offset);
+                ->select('n.id', 'n.valid', 'n.userid', 'n.client_type', 'n.created_at', 'n.start_at', 'n.finish_at', 'n.image')
+                ->from('news', 'n')
+                ->orderBy('n.start_at', 'DESC')
+                ->addOrderBy('n.id', 'DESC')
+                ->setMaxResults($filter->limit)
+                ->setFirstResult($filter->offset);
 
-            if (null !== $valid) {
-                $query->andWhere('valid = :valid')->setParameter('valid', $valid, ParameterType::BOOLEAN);
+            if (null !== $filter->valid) {
+                $query->andWhere('n.valid = :valid')->setParameter('valid', $filter->valid, ParameterType::BOOLEAN);
             }
-            if (null !== $clientType) {
-                $query->andWhere('client_type = :client_type')
-                    ->setParameter('client_type', $clientType, ParameterType::INTEGER);
+            if (null !== $filter->client_type) {
+                $query->andWhere('n.client_type = :client_type')
+                    ->setParameter('client_type', $filter->client_type, ParameterType::INTEGER);
+            }
+            if (null !== $filter->created_from) {
+                $query->andWhere('n.created_at >= :created_from')
+                    ->setParameter('created_from', $filter->created_from.' 00:00:00');
+            }
+            if (null !== $filter->created_to) {
+                $query->andWhere('n.created_at < :created_to')
+                    ->setParameter('created_to', (new \DateTimeImmutable($filter->created_to))->modify('+1 day')->format('Y-m-d 00:00:00'));
+            }
+            $contentCondition = [];
+            if (null !== $filter->locale) {
+                $contentCondition[] = "nc.locale = :locale AND (nc.header <> '' OR nc.text <> '')";
+                $query->setParameter('locale', $filter->locale);
+            }
+            if (null !== $filter->header && '' !== trim($filter->header)) {
+                $contentCondition[] = 'nc.header LIKE :header';
+                $query->setParameter('header', '%'.addcslashes(trim($filter->header), '%_\\').'%');
+            }
+            if ([] !== $contentCondition) {
+                $query->andWhere(sprintf(
+                    'EXISTS (SELECT 1 FROM news_content nc WHERE nc.news_id = n.id AND %s)',
+                    implode(' AND ', $contentCondition),
+                ));
             }
 
             $news = $query->fetchAllAssociative();
@@ -91,19 +115,33 @@ final readonly class NewsRepository
                 return [];
             }
 
-            $contents = $this->connection->fetchAllAssociative(
-                'SELECT news_id, locale, header, text, created_at, updated_at, updated_by
-                 FROM news_content WHERE news_id IN (?) ORDER BY locale',
-                [array_column($news, 'id')],
-                [ArrayParameterType::INTEGER],
-            );
+            $sql = 'SELECT news_id, locale, header, text, created_at, updated_at, updated_by
+                    FROM news_content WHERE news_id IN (?)';
+            $parameters = [array_column($news, 'id')];
+            $types = [ArrayParameterType::INTEGER];
+            if (null !== $filter->locale) {
+                $sql .= ' AND locale = ?';
+                $parameters[] = $filter->locale;
+                $types[] = ParameterType::STRING;
+            }
+            $contents = $this->connection->fetchAllAssociative($sql.' ORDER BY locale', $parameters, $types);
             $byNewsId = [];
             foreach ($contents as $content) {
                 $byNewsId[$content['news_id']][] = $content;
             }
 
             return array_map(
-                static fn (array $row): array => self::withLocales($row, $byNewsId[$row['id']] ?? []),
+                static function (array $row) use ($byNewsId, $filter): array {
+                    $row = self::withLocales($row, $byNewsId[$row['id']] ?? []);
+                    if (null !== $filter->locale) {
+                        $content = $row['locales'][0] ?? [];
+                        $row['locale'] = $filter->locale;
+                        $row['header'] = $content['header'] ?? null;
+                        $row['text'] = $content['text'] ?? null;
+                    }
+
+                    return $row;
+                },
                 $news,
             );
         });
